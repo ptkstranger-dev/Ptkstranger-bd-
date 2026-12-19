@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ptkstranger.bd — পটুয়াখালী স্ট্রেঞ্জার চ্যাট</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background: #0b0f17;
+      color: #e5e7eb;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 460px;
+      background: #131a26;
+      border: 1px solid #243044;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 24px);
+      overflow: hidden;
+    }
+    header {
+      padding: 14px 16px;
+      background: #182232;
+      border-bottom: 1px solid #243044;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { font-size: 16px; color: #38bdf8; }
+    .status { font-size: 12px; color: #94a3b8; }
+    .controls {
+      padding: 10px 12px;
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid #243044;
+      background: #111722;
+    }
+    select, button {
+      border-radius: 10px;
+      border: 1px solid #2c3b54;
+      padding: 9px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    select {
+      flex: 1;
+      background: #0b0f17;
+      color: #e5e7eb;
+    }
+    button.primary {
+      background: #0284c7;
+      color: white;
+      border: none;
+      font-weight: 600;
+    }
+    button.secondary {
+      background: #1f2937;
+      color: #e5e7eb;
+    }
+    button.danger {
+      background: #7f1d1d;
+      color: #fecaca;
+      border: none;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .chat {
+      flex: 1;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .msg {
+      max-width: 80%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+    .me { align-self: flex-end; background: #0369a1; color: #fff; }
+    .stranger { align-self: flex-start; background: #1e293b; color: #f1f5f9; }
+    .sys {
+      align-self: center;
+      font-size: 12px;
+      color: #94a3b8;
+      background: rgba(148, 163, 184, 0.1);
+      padding: 5px 10px;
+      border-radius: 999px;
+      text-align: center;
+    }
+    .typing { font-size: 12px; color: #38bdf8; padding: 0 14px 6px; min-height: 18px; }
+    .composer {
+      padding: 10px;
+      border-top: 1px solid #243044;
+      display: flex;
+      gap: 8px;
+      background: #111722;
+    }
+    .composer input {
+      flex: 1;
+      background: #0b0f17;
+      color: #fff;
+      border: 1px solid #2c3b54;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    .actions {
+      padding: 8px 12px 12px;
+      display: flex;
+      gap: 8px;
+      background: #111722;
+    }
+    .actions button { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>ptkstranger.bd</h1>
+      <span class="status" id="status">Idle</span>
+    </header>
+
+    <div class="controls">
+      <select id="areaSelect">
+        <option value="ANY">পুরো পটুয়াখালী (Any)</option>
+        <option value="Sadar">পটুয়াখালী সদর</option>
+        <option value="Galachipa">গলাচিপা</option>
+        <option value="Kalapara">কলাপাড়া / কুয়াকাটা</option>
+        <option value="Bauphal">বাউফল</option>
+        <option value="Dashmina">দশমিনা</option>
+        <option value="Mirzaganj">মির্জাগঞ্জ</option>
+        <option value="Dumki">দুমকি</option>
+        <option value="Rangabali">রাঙ্গাবালী</option>
+      </select>
+      <button class="primary" id="startBtn">Start</button>
+    </div>
+
+    <div class="chat" id="chat">
+      <div class="sys">ptkstranger.bd-তে স্বাগতম। Start চাপলে অপরিচিত পটুয়াখালীবাসীর সাথে কানেক্ট হবে।</div>
+    </div>
+
+    <div class="typing" id="typing"></div>
+
+    <form class="composer" id="composer">
+      <input id="msgInput" type="text" placeholder="মেসেজ লিখুন..." autocomplete="off" disabled />
+      <button class="primary" id="sendBtn" type="submit" disabled>Send</button>
+    </form>
+
+    <div class="actions">
+      <button class="secondary" id="skipBtn" disabled>Next / Skip</button>
+      <button class="danger" id="reportBtn" disabled>Report</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const statusEl = document.getElementById("status");
+    const areaSelect = document.getElementById("areaSelect");
+    const startBtn = document.getElementById("startBtn");
+    const chatEl = document.getElementById("chat");
+    const typingEl = document.getElementById("typing");
+    const composer = document.getElementById("composer");
+    const msgInput = document.getElementById("msgInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const skipBtn = document.getElementById("skipBtn");
+    const reportBtn = document.getElementById("reportBtn");
+
+    let connectedToPartner = false;
+    let typingTimeout = null;
+
+    function addMsg(text, type = "sys") {
+      const div = document.createElement("div");
+      div.className = `msg ${type}`;
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function setMatchedState(matched) {
+      connectedToPartner = matched;
+      msgInput.disabled = !matched;
+      sendBtn.disabled = !matched;
+      skipBtn.disabled = !matched;
+      reportBtn.disabled = !matched;
+      if (matched) msgInput.focus();
+    }
+
+    startBtn.addEventListener("click", () => {
+      chatEl.innerHTML = "";
+      typingEl.textContent = "";
+      setMatchedState(false);
+      statusEl.textContent = "Searching...";
+      addMsg("অপরিচিত কাউকে খোঁজা হচ্ছে...", "sys");
+      socket.emit("find_match", { area: areaSelect.value });
+    });
+
+    skipBtn.addEventListener("click", () => {
+      setMatchedState(false);
+      typingEl.textContent = "";
+      statusEl.textContent = "Skipping...";
+      addMsg("পরের জনের সাথে কানেক্ট হচ্ছে...", "sys");
+      socket.emit("skip");
+    });
+
+    reportBtn.addEventListener("click", () => {
+      if (!connectedToPartner) return;
+      setMatchedState(false);
+      typingEl.textContent = "";
+      addMsg("রিপোর্ট পাঠানো হয়েছে। নতুন ম্যাচ খোঁজা হচ্ছে...", "sys");
+      socket.emit("report_partner");
+    });
+
+    composer.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = msgInput.value.trim();
+      if (!text || !connectedToPartner) return;
+      addMsg(text, "me");
+      socket.emit("chat_message", text);
+      socket.emit("typing", false);
+      msgInput.value = "";
+    });
+
+    msgInput.addEventListener("input", () => {
+      if (!connectedToPartner) return;
+      socket.emit("typing", true);
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => socket.emit("typing", false), 900);
+    });
+
+    socket.on("waiting", () => {
+      statusEl.textContent = "Waiting...";
+    });
+
+    socket.on("matched", () => {
+      statusEl.textContent = "Connected";
+      addMsg("কানেক্ট হয়েছে! হাই বলো।", "sys");
+      setMatchedState(true);
+    });
+
+    socket.on("chat_message", ({ text }) => {
+      typingEl.textContent = "";
+      addMsg(text, "stranger");
+    });
+
+    socket.on("typing", (isTyping) => {
+      typingEl.textContent = isTyping ? "Stranger লিখছে..." : "";
+    });
+
+    socket.on("partner_disconnected", ({ reason }) => {
+      setMatchedState(false);
+      typingEl.textContent = "";
+      statusEl.textContent = "Disconnected";
+      const note =
+        reason === "skipped"
+          ? "অপরজন Skip করেছে। Start বা Next চাপো।"
+          : "অপরজন ডিসকানেক্ট হয়ে গেছে।";
+      addMsg(note, "sys");
+    });
+  </script>
+</body>
+</html>
